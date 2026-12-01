@@ -1939,6 +1939,15 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
       setTimeout(() => {
         if (state.el.chatInput) state.el.chatInput.focus();
       }, 30);
+    } else if (state.chatTask) {
+      // 从对话切回表单时，把已经解析出的参数带回表单，方便手工改
+      setFormForScope({
+        city: state.chatTask.city,
+        street: state.chatTask.street,
+        target_category: state.chatTask.target_category,
+        view: state.chatTask.view || '治理',
+        radius: Number(state.chatTask.radius) || DEFAULT_FORM.radius
+      });
     }
     updateActionState();
   }
