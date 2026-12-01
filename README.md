@@ -53,7 +53,7 @@
 
 ```
 [前端]  frontend/index.html
-  高德 JSAPI 2.0 地图 · 参数输入 · 六步日志面板 · 报告面板 · 阈值滑块
+  高德地图（JSAPI 2.0 / 静态底图 / 示意底图三级降级）· 参数输入 · 六步日志面板 · 报告面板 · 阈值滑块
         │  REST + SSE（status · done）
         ▼
 [接口]  FastAPI  backend/main.py
@@ -169,7 +169,8 @@ Start-Process "http://127.0.0.1:8000/"
 | `MCP_MAX_DETAIL_PER_STEP` | ❌ | `45` | 单步详情补全上限；配套 `MCP_MAX_TOTAL_CALLS=150` 防配额失控 |
 | `LLM_ENABLED` | ❌ | `false` | 预留：当前版本报告由确定性模板生成，无需 LLM 即可完整运行 |
 | `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` | ❌ | — / — / `qwen-plus` | 预留：接入 OpenAI 兼容决策层时使用 |
-| `AMAP_JS_KEY`、`AMAP_JS_SECURITY_CODE` | ❌ | — | 可选：前端 JSAPI 2.0 地图的 Key 与安全密钥（Web 服务 Key 不能用于 JSAPI） |
+
+> 前端地图默认走**示意底图**（无需任何 Key）：Web 服务 Key 不能用于 JSAPI。在页面右上「地图设置」中填入 **Web 服务 Key** 可切换高德静态底图，填入 **JSAPI Key + 安全密钥** 可切换高德 JSAPI 2.0；Key 仅保存在浏览器 `localStorage`，不写入 `.env`、不入库。
 
 `.env.example` 只保留占位值（如 `AMAP_MCP_KEY=your_amap_web_service_key_here`），不落任何真实 Key；`.env` 不入版本库。
 
