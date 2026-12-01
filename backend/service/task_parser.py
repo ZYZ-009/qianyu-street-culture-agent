@@ -20,9 +20,13 @@ KNOWN_CITY_ALIASES = [
 BAD_DISTRICTS = {"街区", "片区", "园区", "景区", "社区", "市区", "城区", "超市"}
 
 ACTION_PHRASES = [
+    "请用治理视角评估", "用治理视角评估", "治理视角评估",
+    "请用商业视角评估", "用商业视角评估", "商业视角评估",
+    "请用经营视角评估", "用经营视角评估", "经营视角评估",
     "帮我评估一下", "帮我分析一下", "帮我看看", "帮忙看看", "帮忙评估",
     "评估一下", "分析一下", "研究一下", "看一下", "看看", "请帮我", "麻烦",
-    "我想", "我要", "可不可以", "能不能", "是否可以", "帮我", "请",
+    "我想", "我要", "可不可以", "能不能", "是否可以", "帮我", "请用",
+    "视角评估", "评估", "请",
 ]
 
 CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
@@ -110,7 +114,14 @@ def _extract_category(text: str) -> str:
 
 
 def _extract_view(text: str) -> str:
-    if any(word in text for word in ("商业", "招商", "品牌", "拓店", "连锁")):
+    # 先看显式“XX视角”，避免“过度商业化”里的“商业”误伤
+    if any(word in text for word in ("治理视角", "治理角度", "从治理", "治理层")):
+        return "治理"
+    if any(word in text for word in ("商业视角", "招商视角", "品牌视角")):
+        return "商业"
+    if any(word in text for word in ("经营视角", "商户视角", "单店视角")):
+        return "经营"
+    if any(word in text for word in ("招商", "拓店", "连锁")):
         return "商业"
     if any(word in text for word in ("经营", "商户", "单店", "个体", "店主")):
         return "经营"
@@ -146,7 +157,7 @@ def parse_task(text: str) -> dict[str, Any]:
     district = _extract_district(without_city)
     street, street_office, road = _extract_street(working, city, district)
     category = _extract_category(working)
-    view = _extract_view(working)
+    view = _extract_view(working) or _extract_view(raw)
     radius = _extract_radius(working)
 
     fields: dict[str, Any] = {}
