@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session as OrmSession
 
-from backend.api import report_api, session_api, step_api
+from backend.api import map_api, report_api, session_api, step_api
 from backend.config import DEFAULT_THRESHOLDS, FRONTEND_DIR, settings
 from backend.db.database import SessionLocal, get_db, init_db, session_scope
 from backend.db.models import Skill
@@ -65,6 +65,7 @@ app.add_middleware(
 app.include_router(session_api.router)
 app.include_router(step_api.router)
 app.include_router(report_api.router)
+app.include_router(map_api.router)
 
 
 @app.get("/api/health", tags=["meta"], summary="健康检查")
@@ -103,6 +104,11 @@ def public_config(db: OrmSession = Depends(get_db)) -> dict[str, Any]:
         "target_presets": ["精品咖啡", "茶饮", "民宿", "手作", "餐饮", "烘焙"],
         "tools": {key: value for key, value in LOGICAL_TOOLS.items()},
         "step_tools": {str(key): sorted(value) for key, value in STEP_ALLOWED_TOOLS.items()},
+        "map": {
+            "static_proxy": bool(settings.amap_mcp_key),
+            "static_endpoint": "/api/map/staticmap",
+            "note": "Web 服务 Key 由后端代理，前端无需填写即可显示高德静态底图；JSAPI 交互地图仍需在页面设置中填 Key。",
+        },
         "steps": [
             {
                 "step_no": item["step_no"],

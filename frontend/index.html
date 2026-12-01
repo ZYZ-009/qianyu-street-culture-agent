@@ -1401,6 +1401,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
   const state = {
     keys: { jsapi: '', security: '', web: '' },
     mode: 'schematic',
+    serverConfig: null,
+    mapProxy: false,
+    userTouchedMode: false,
     sessionId: null,
     session: null,
     steps: [],
@@ -1628,6 +1631,33 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     }
   }
 
+  // 读取后端配置：如果服务端配置了高德 Web 服务 Key，就用同源静态地图代理，
+  // 页面无需手动填 Key 也能显示真实高德底图。
+  async function loadServerConfig() {
+    try {
+      const config = await api('/api/config');
+      state.serverConfig = config || null;
+      state.mapProxy = !!(config && config.map && config.map.static_proxy);
+      updateKeyStates();
+      if (state.mapProxy) {
+        if (state.mode === 'static') {
+          requestStaticMap(true);
+        } else if (
+          !state.userTouchedMode &&
+          !safeGet(STORAGE_KEYS.mode) &&
+          state.mode === 'schematic'
+        ) {
+          setMapMode('static', { force: true });
+        }
+      } else if (state.mode === 'static' && !state.keys.web) {
+        // 服务端没有代理能力时，回退到示意底图，避免空白
+        setMapMode('schematic', { force: true });
+      }
+    } catch (err) {
+      state.mapProxy = false;
+    }
+  }
+
   // ==========================================================================
   // 5. Toast / 剪贴板
   // ==========================================================================
@@ -1711,8 +1741,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     }
     if (state.el.stateWeb) {
       const has = !!state.keys.web;
-      state.el.stateWeb.textContent = has ? '已配置 Key' : '未配置 Key';
-      state.el.stateWeb.className = 'mode-state ' + (has ? 'ok' : 'warn');
+      if (has) {
+        state.el.stateWeb.textContent = '已配置 Key';
+        state.el.stateWeb.className = 'mode-state ok';
+      } else if (state.mapProxy) {
+        state.el.stateWeb.textContent = '服务端代理可用';
+        state.el.stateWeb.className = 'mode-state ok';
+      } else {
+        state.el.stateWeb.textContent = '未配置 Key';
+        state.el.stateWeb.className = 'mode-state warn';
+      }
     }
   }
 
@@ -3778,19 +3816,20 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
   function requestStaticMap(immediate) {
     if (state.mode !== 'static') return;
     clearTimeout(state.static.timer);
-    if (!state.keys.web) {
+    if (!state.keys.web && !state.mapProxy) {
       state.static.loading = false;
       state.static.error = 'missing-key';
       updateNotice();
       renderMap();
       return;
     }
+    state.static.error = null;
     state.static.timer = setTimeout(fetchStaticMap, immediate ? 0 : 480);
   }
 
   function fetchStaticMap() {
     if (state.mode !== 'static') return;
-    if (!state.keys.web) {
+    if (!state.keys.web && !state.mapProxy) {
       state.static.error = 'missing-key';
       state.static.loading = false;
       updateNotice();
@@ -3800,8 +3839,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     const zoom = clamp(Math.round(getZoom()), 3, 17);
     const center = { lng: state.view.center.lng, lat: state.view.center.lat };
     const seq = ++state.static.seq;
-    const url = 'https://restapi.amap.com/v3/staticmap?location=' + center.lng.toFixed(6) + ',' +
-      center.lat.toFixed(6) + '&zoom=' + zoom + '&size=750*500&scale=2&key=' + encodeURIComponent(state.keys.web);
+    const common = 'location=' + center.lng.toFixed(6) + ',' + center.lat.toFixed(6) +
+      '&zoom=' + zoom + '&size=750*500&scale=2';
+    // 优先用用户自己填的 Web 服务 Key；没填则走后端同源代理，
+    // Key 只在服务端 .env 中，不暴露到浏览器。
+    const url = state.keys.web
+      ? 'https://restapi.amap.com/v3/staticmap?' + common + '&key=' + encodeURIComponent(state.keys.web)
+      : API_BASE + '/api/map/staticmap?' + common;
     state.static.loading = true;
     updateNotice();
 
@@ -3829,7 +3873,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
       updateNotice();
       if (!state.static.notify) {
         state.static.notify = true;
-        toast('静态底图加载失败，请检查 Web 服务 Key、配额或域名白名单。已回退为示意底图。', 'warn');
+        toast('静态底图加载失败，请检查 Web 服务 Key、配额或服务端代理配置。已回退为示意底图。', 'warn');
       }
     };
     probe.src = url;
@@ -3993,8 +4037,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
       if (mode === 'static' && !state.static.url) requestStaticMap(true);
       return;
     }
-    if (mode === 'static' && !state.keys.web) {
-      toast('静态底图需要「Web 服务 Key」。请在设置中填写后再切换。', 'warn');
+    if (mode === 'static' && !state.keys.web && !state.mapProxy) {
+      toast('静态底图需要「Web 服务 Key」，或确认后端已配置 Key 并可提供代理。', 'warn');
       openSettings();
       return;
     }
@@ -4061,14 +4105,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
       right = 'QIANYU · SCHEMATIC';
     } else if (state.mode === 'static') {
       right = '© 高德地图 · STATIC';
-      if (!state.keys.web) {
-        text = '未配置 Web 服务 Key，当前以示意底图兜底';
+      if (!state.keys.web && !state.mapProxy) {
+        text = '未配置 Web 服务 Key，且服务端代理不可用，当前以示意底图兜底';
         isError = true;
       } else if (state.static.loading) {
         text = '正在加载高德静态底图…';
       } else if (state.static.error) {
-        text = '静态底图加载失败，已回退为示意底图 · 请检查 Web 服务 Key';
+        text = '静态底图加载失败，已回退为示意底图 · 请检查 Web 服务 Key 或服务端代理';
         isError = true;
+      } else if (!state.keys.web) {
+        text = '高德静态底图 · 服务端代理（无需填写 Key）· 覆盖层按 Web Mercator 对齐';
       } else {
         text = '高德静态底图 · 点位与街段由 SVG 覆盖层按 Web Mercator 对齐';
       }
@@ -4709,6 +4755,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     e.btnRetryHealth.addEventListener('click', async () => {
       e.btnRetryHealth.disabled = true;
       const ok = await checkHealth();
+      if (ok) await loadServerConfig();
       e.btnRetryHealth.disabled = false;
       if (ok) toast('后端连接正常。', 'success');
       else toast('仍无法连接后端，请确认 uvicorn 已启动。', 'error');
@@ -4716,7 +4763,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     e.btnCloseBanner.addEventListener('click', () => e.connBanner.classList.add('hidden'));
 
     e.modeButtons.forEach((btn) => {
-      btn.addEventListener('click', () => setMapMode(btn.getAttribute('data-mode')));
+      btn.addEventListener('click', () => {
+        state.userTouchedMode = true;
+        setMapMode(btn.getAttribute('data-mode'));
+      });
     });
 
     e.btnSettings.addEventListener('click', openSettings);
@@ -4924,7 +4974,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
 
     let initialMode = safeGet(STORAGE_KEYS.mode);
     if (['schematic', 'static', 'jsapi'].indexOf(initialMode) === -1) initialMode = 'schematic';
-    if (initialMode === 'static' && !state.keys.web) initialMode = 'schematic';
+    // 选择过 static 但本机没填 Key 时先保留，等 /api/config 回来看服务端代理是否可用；
+    // 不可用再回退示意底图。
     if (initialMode === 'jsapi' && !state.keys.jsapi) initialMode = 'schematic';
     state.mode = initialMode;
     state.el.mapViewport.setAttribute('data-mode', initialMode);
@@ -4958,6 +5009,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     if (initialMode === 'static') requestStaticMap(true);
     if (initialMode === 'jsapi') initJsapi();
 
+    loadServerConfig();
     checkHealth();
 
     let sessionParam = null;

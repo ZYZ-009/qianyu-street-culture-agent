@@ -46,6 +46,7 @@
 | 7 | **三色分段** | 街段按「限制段 / 可控段 / 引导段」上色，前端地图与报告分区使用同一份 `seg_tag` |
 | 8 | **可导出** | 报告 Markdown、点位 CSV、证据包 JSON 三种导出，由后端生成字节流、前端 Blob 下载 |
 | 9 | **降级可声明** | MCP 失败、样本不足、轮次用尽时按规范降级输出，并在报告"数据说明"中显式标注缺失项，绝不编造 |
+| 10 | **真实底图零配置** | 后端用 Web 服务 Key 代理高德静态地图，前端默认自动显示真实高德底图；无需把 Key 填进浏览器，也无需 JSAPI 权限 |
 
 ---
 
@@ -57,7 +58,7 @@
         │  REST + SSE（status · done）
         ▼
 [接口]  FastAPI  backend/main.py
-  api/session_api.py · api/step_api.py · api/report_api.py · /api/health · /api/config
+  api/session_api.py · api/step_api.py · api/report_api.py · api/map_api.py · /api/health · /api/config
         │  同一进程内调用
         ▼
 [中枢]  状态机  backend/service/harness_service.py
@@ -111,7 +112,8 @@ qianyu-street-culture-agent/
 │   ├── api/
 │   │   ├── session_api.py         # 会话创建/查询/启动/多候选确认/阈值重算/SSE
 │   │   ├── step_api.py            # 步骤、调用记录、POI 图层、街段图层、结构指标
-│   │   └── report_api.py          # 报告生成与读取、三种格式导出
+│   │   ├── report_api.py          # 报告生成与读取、三种格式导出
+│   │   └── map_api.py             # 高德静态底图代理（服务端 Key，前端无需填写）
 │   ├── service/
 │   │   └── harness_service.py     # 六步状态机：白名单、完成度代码判定、降级推进
 │   ├── mcp_gateway/
@@ -160,7 +162,7 @@ Start-Process "http://127.0.0.1:8000/"
 
 | 变量 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `AMAP_MCP_KEY` | ✅ | — | 高德 Web 服务 Key，用于拼接 MCP 端点 |
+| `AMAP_MCP_KEY` | ✅ | — | 高德 Web 服务 Key，用于 MCP 端点与 `/api/map/staticmap` 静态底图代理 |
 | `AMAP_MCP_URL` | ❌ | `https://mcp.amap.com/mcp` | 端点基址，实际请求为 `${AMAP_MCP_URL}?key=${AMAP_MCP_KEY}` |
 | `AMAP_MCP_TIMEOUT` | ❌ | `20` | 单次调用超时（秒）；`AMAP_MCP_MAX_RETRY` 控制重试次数（默认 1） |
 | `DATABASE_URL` | ❌ | `sqlite:///./backend/data/qianyu.db` | 相对路径以仓库根为基准，目录不存在时自动创建 |
@@ -170,7 +172,7 @@ Start-Process "http://127.0.0.1:8000/"
 | `LLM_ENABLED` | ❌ | `false` | 预留：当前版本报告由确定性模板生成，无需 LLM 即可完整运行 |
 | `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` | ❌ | — / — / `qwen-plus` | 预留：接入 OpenAI 兼容决策层时使用 |
 
-> 前端地图默认走**示意底图**（无需任何 Key）：Web 服务 Key 不能用于 JSAPI。在页面右上「地图设置」中填入 **Web 服务 Key** 可切换高德静态底图，填入 **JSAPI Key + 安全密钥** 可切换高德 JSAPI 2.0；Key 仅保存在浏览器 `localStorage`，不写入 `.env`、不入库。
+> 前端真实底图默认走**服务端静态地图代理**：后端用 `AMAP_MCP_KEY`（Web 服务 Key）请求高德静态地图，前端只访问同源 `/api/map/staticmap`，**无需在页面填写 Key** 就能看到真实高德底图与 POI/街段叠加。若想用可缩放、可拖拽的 JSAPI 地图，再在页面右上「地图设置」填 **JSAPI Key + 安全密钥**；填 **Web 服务 Key** 则改为浏览器直连静态底图。Key 仅保存在浏览器 `localStorage`，不写入 `.env`、不入库。
 
 `.env.example` 只保留占位值（如 `AMAP_MCP_KEY=your_amap_web_service_key_here`），不落任何真实 Key；`.env` 不入版本库。
 
@@ -210,7 +212,8 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/session/$sid/steps"           
 | `POST` | `/api/session/{id}/report` | 按现有数据（重新）生成报告并落库 |
 | `GET` | `/api/session/{id}/export?fmt=md\|csv\|json` | 导出：报告 Markdown / 点位 CSV / 证据包 JSON |
 | `GET` | `/api/health` | 健康检查：DB 连通、MCP 是否已配置、当前加载的 skill |
-| `GET` | `/api/config` | 前端配置：默认阈值、调用限额、可选视角与业态、六步定义 |
+| `GET` | `/api/config` | 前端配置：默认阈值、调用限额、可选视角与业态、六步定义、静态底图代理可用性 |
+| `GET` | `/api/map/staticmap` | 高德静态底图代理：`location=lng,lat&zoom=16&size=750*500&scale=2`，返回 PNG；Key 只在服务端 |
 
 约定：所有错误返回 `{"detail": "..."}`，HTTP 状态码区分 4xx（入参/状态越权）与 5xx（内部错误）。`POST /threshold` 的语义是**重算**而非**重跑**——它读取已落库的 POI 与街段重新计算密度倍数判定、结构占比与 `seg_tag`，因此响应在秒级。导出走"后端生成字节流 → 前端 Blob 下载"，绕开浏览器沙盒限制，不做本地落盘依赖。
 
