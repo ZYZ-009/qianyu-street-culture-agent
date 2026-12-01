@@ -18,6 +18,7 @@ from backend.service.harness_service import (
     HarnessService,
     start_session_async,
 )
+from backend.service.task_parser import parse_task
 
 router = APIRouter(prefix="/api/session", tags=["session"])
 
@@ -43,6 +44,10 @@ class ThresholdUpdate(BaseModel):
 
 class ConfirmAnchor(BaseModel):
     index: int = Field(ge=0, description="地理编码候选序号（从 0 开始）")
+
+
+class ParseTaskRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500, description="用户自然语言描述")
 
 
 def _get_or_404(db: OrmSession, session_id: str) -> Session:
@@ -76,6 +81,11 @@ def list_sessions(limit: int = 20, db: OrmSession = Depends(get_db)) -> dict[str
         db.execute(select(Session).order_by(Session.create_time.desc()).limit(limit)).scalars()
     )
     return {"sessions": [item.to_dict() for item in sessions]}
+
+
+@router.post("/parse-task", summary="对话模式：把一句话解析成分析参数")
+def parse_task_input(payload: ParseTaskRequest) -> dict[str, Any]:
+    return parse_task(payload.text)
 
 
 @router.get("/{session_id}", summary="会话详情")

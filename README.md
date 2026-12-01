@@ -47,6 +47,7 @@
 | 8 | **可导出** | 报告 Markdown、点位 CSV、证据包 JSON 三种导出，由后端生成字节流、前端 Blob 下载 |
 | 9 | **降级可声明** | MCP 失败、样本不足、轮次用尽时按规范降级输出，并在报告"数据说明"中显式标注缺失项，绝不编造 |
 | 10 | **真实底图零配置** | 后端用 Web 服务 Key 代理高德静态地图，前端默认自动显示真实高德底图；无需把 Key 填进浏览器，也无需 JSAPI 权限 |
+| 11 | **表单 / 对话双模式** | 既可以逐项填表，也可以用一句自然语言描述任务；对话模式先解析成参数、让用户确认，再启动六步流水线，绝不绕过状态机 |
 
 ---
 
@@ -115,7 +116,8 @@ qianyu-street-culture-agent/
 │   │   ├── report_api.py          # 报告生成与读取、三种格式导出
 │   │   └── map_api.py             # 高德静态底图代理（服务端 Key，前端无需填写）
 │   ├── service/
-│   │   └── harness_service.py     # 六步状态机：白名单、完成度代码判定、降级推进
+│   │   ├── harness_service.py     # 六步状态机：白名单、完成度代码判定、降级推进
+│   │   └── task_parser.py         # 对话模式：自然语言 → 城市/街区/业态/视角/半径
 │   ├── mcp_gateway/
 │   │   └── mcp_client.py          # MCP 唯一出口：校验/限流/超时重试/落库/事件推送
 │   └── spatial/
@@ -176,8 +178,18 @@ Start-Process "http://127.0.0.1:8000/"
 
 `.env.example` 只保留占位值（如 `AMAP_MCP_KEY=your_amap_web_service_key_here`），不落任何真实 Key；`.env` 不入版本库。
 
-### 5.4 冒烟验证
+### 5.4 两种输入方式
 
+- **表单填写**：逐项选择城市、街区、业态、视角、半径，适合明确参数。
+- **对话描述**：点「对话描述」，输入一句话，例如：
+
+  > 帮我评估一下贵阳市云岩区文昌阁街道电台街的精品咖啡，看看还能不能再开、该补什么业态；用治理视角，检索半径 300 米。
+
+  后端先解析出城市/街区/业态/视角/半径，返回确认卡片；你点「确认并开始分析」后才会创建会话并启动六步。缺字段时会在对话里继续追问，不会猜。
+
+  也可直接访问 `http://127.0.0.1:8000/?input=chat` 打开对话模式。
+
+### 5.5 冒烟验证
 ```powershell
 Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health"                              # 健康检查
 $body = @{ city="贵阳市"; street="云岩区文昌阁街道电台街"; target_category="精品咖啡"; view="治理"; radius=300 } | ConvertTo-Json
@@ -197,6 +209,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/session/$sid/steps"           
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `POST` | `/api/session` | 创建会话：body `{city, street, target_category, view, radius, task_name}`，返回会话（含 6 条步骤） |
+| `POST` | `/api/session/parse-task` | 对话模式：body `{text}`，把一句自然语言解析为 `{city, street, target_category, view, radius}` 与缺失项 |
 | `GET` | `/api/session` | 最近会话列表（`?limit=20`） |
 | `GET` | `/api/session/{id}` | 会话详情（含六步状态与 `target_scope`） |
 | `POST` | `/api/session/{id}/start` | 启动六步流水线（无 body；已在运行返回 409） |

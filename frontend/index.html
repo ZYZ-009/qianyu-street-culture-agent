@@ -275,6 +275,53 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
 .session-bar .text-btn{flex:none}
 
 /* ==========================================================================
+   6.1 输入方式：表单 / 对话
+   ========================================================================== */
+.input-mode-switch{
+  display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;margin-bottom:11px;
+  background:var(--panel-3);border:1px solid var(--line);border-radius:8px;
+}
+.input-mode-btn{height:26px;border-radius:6px;font-size:11px;color:var(--muted);font-weight:500;transition:all .15s}
+.input-mode-btn:hover{color:var(--ink)}
+.input-mode-btn.active{background:var(--panel);color:var(--accent-ink);font-weight:600;box-shadow:0 1px 2px rgba(21,27,24,.1);border:1px solid rgba(12,107,91,.16)}
+.chat-tip{
+  display:flex;align-items:flex-start;gap:6px;margin-bottom:8px;padding:7px 8px;
+  font-size:10px;line-height:1.5;color:var(--muted);background:var(--accent-soft);
+  border:1px solid rgba(12,107,91,.15);border-radius:7px;
+}
+.chat-tip .icon{flex:none;margin-top:1px;color:var(--accent)}
+.chat-log{
+  display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;
+  padding:2px 2px 4px;scroll-behavior:smooth;
+}
+.chat-msg{display:flex;flex-direction:column;gap:3px}
+.chat-role{font-family:var(--mono);font-size:8.5px;letter-spacing:.5px;color:var(--faint)}
+.chat-bubble{
+  font-size:11.5px;line-height:1.55;color:var(--ink-2);background:var(--panel-2);
+  border:1px solid var(--line);border-radius:8px;padding:7px 9px;
+  white-space:pre-wrap;word-break:break-word;
+}
+.chat-msg.user .chat-bubble{background:var(--accent-soft);border-color:rgba(12,107,91,.18);color:var(--accent-ink)}
+.chat-confirm{
+  margin-top:2px;border:1px solid var(--line-strong);border-radius:9px;
+  background:#FCFCFA;padding:9px;
+}
+.chat-confirm-title{font-size:11px;font-weight:650;color:var(--ink);margin-bottom:6px}
+.chat-kv{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 8px;font-size:11px;line-height:1.45;margin-bottom:8px}
+.chat-kv span{color:var(--faint)}
+.chat-kv b{font-weight:600;color:var(--ink-2);word-break:break-all}
+.chat-confirm-actions{display:flex;gap:6px;flex-wrap:wrap}
+.chat-input-row{display:flex;gap:6px;align-items:stretch;margin-top:8px}
+.chat-input-row textarea{
+  flex:1;min-width:0;resize:none;border:1px solid var(--line-strong);border-radius:8px;
+  background:#FCFCFA;padding:7px 8px;font-size:11.5px;line-height:1.5;color:var(--ink);outline:none;
+}
+.chat-input-row textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(12,107,91,.12);background:#fff}
+.chat-input-row .btn{height:auto;min-height:58px;padding:0 10px}
+.chat-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.chat-hint{font-size:9px;line-height:1.35;color:var(--faint);text-align:right}
+
+/* ==========================================================================
    7. 六步时间线
    ========================================================================== */
 .lock-badge{
@@ -949,6 +996,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
           </div>
           <button type="button" class="text-btn" id="btnClearSession" disabled>清空</button>
         </div>
+        <div class="input-mode-switch" role="tablist" aria-label="任务输入方式">
+          <button type="button" class="input-mode-btn active" id="inputModeForm" data-input-mode="form" role="tab" aria-selected="true">表单填写</button>
+          <button type="button" class="input-mode-btn" id="inputModeChat" data-input-mode="chat" role="tab" aria-selected="false">对话描述</button>
+        </div>
+        <div id="formModePanel">
         <div class="form-grid">
           <div class="field">
             <label for="formCity">城市</label>
@@ -993,6 +1045,29 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
           <svg class="icon"><use href="#i-play"></use></svg><span class="btn-label">开始分析</span>
         </button>
         <div class="form-error hidden" id="formError" role="alert"></div>
+        </div><!-- /formModePanel -->
+
+        <div class="chat-panel hidden" id="chatModePanel">
+          <div class="chat-tip">
+            <svg class="icon icon-sm"><use href="#i-info"></use></svg>
+            <span>用一句话说清城市、街区、业态；我会先解析，再让你确认。</span>
+          </div>
+          <div class="chat-log" id="chatLog" aria-live="polite">
+            <div class="chat-msg assistant">
+              <div class="chat-role">助手</div>
+              <div class="chat-bubble">你好，我是街区分析助手。你可以直接说：“帮我评估贵阳市云岩区文昌阁街道电台街的精品咖啡，治理视角，300 米。”</div>
+            </div>
+          </div>
+          <div class="chat-input-row">
+            <textarea id="chatInput" rows="3" maxlength="500" placeholder="例如：帮我评估贵阳市云岩区文昌阁街道电台街的精品咖啡，治理视角，300 米。"></textarea>
+            <button type="button" class="btn btn-primary" id="btnChatSend">发送</button>
+          </div>
+          <div class="chat-actions">
+            <button type="button" class="text-btn" id="btnChatExample">填入示例</button>
+            <span class="chat-hint">对话只负责填参数，确认后才启动六步</span>
+          </div>
+        </div>
+
         <div class="session-bar hidden" id="sessionBar">
           <span class="live-dot" aria-hidden="true"></span>
           <span class="session-text mono" id="sessionBarText">—</span>
@@ -1401,6 +1476,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
   const state = {
     keys: { jsapi: '', security: '', web: '' },
     mode: 'schematic',
+    inputMode: 'form',
+    chatTask: null,
+    chatBusy: false,
     serverConfig: null,
     mapProxy: false,
     userTouchedMode: false,
@@ -1763,6 +1841,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
       'connBanner', 'connDetail', 'btnRetryHealth', 'btnCloseBanner',
       'headerSessionName', 'headerSessionMeta', 'statusBadge', 'statusText', 'btnSettings',
       'formCity', 'formStreet', 'formCategory', 'errCity', 'errStreet', 'errCategory',
+      'inputModeForm', 'inputModeChat', 'formModePanel', 'chatModePanel', 'chatLog', 'chatInput',
+      'btnChatSend', 'btnChatExample',
       'categoryChips', 'viewSwitch', 'radiusRange', 'radiusValue', 'btnStart', 'formError',
       'sessionBar', 'sessionBarText', 'btnStartReady', 'btnCopyLink', 'btnClearSession',
       'stepsList', 'stepErrorBox', 'stepErrorTitle', 'stepErrorMsg', 'stepsSummary', 'stepsUpdated',
@@ -1842,6 +1922,147 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     });
   }
 
+  // ==========================================================================
+  // 8.1 输入方式：表单 / 对话
+  // ==========================================================================
+  function setInputMode(mode) {
+    state.inputMode = mode === 'chat' ? 'chat' : 'form';
+    const isChat = state.inputMode === 'chat';
+    if (state.el.formModePanel) state.el.formModePanel.classList.toggle('hidden', isChat);
+    if (state.el.chatModePanel) state.el.chatModePanel.classList.toggle('hidden', !isChat);
+    $all('[data-input-mode]').forEach((btn) => {
+      const active = btn.getAttribute('data-input-mode') === state.inputMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    if (isChat) {
+      setTimeout(() => {
+        if (state.el.chatInput) state.el.chatInput.focus();
+      }, 30);
+    }
+    updateActionState();
+  }
+
+  function appendChatMessage(role, content, options = {}) {
+    const log = state.el.chatLog;
+    if (!log) return null;
+    const node = document.createElement('div');
+    node.className = 'chat-msg ' + (role === 'user' ? 'user' : 'assistant');
+    const body = options.html ? content : escapeHtml(content).replace(/\n/g, '<br>');
+    node.innerHTML =
+      '<div class="chat-role">' + (role === 'user' ? '你' : '助手') + '</div>' +
+      '<div class="chat-bubble">' + body + '</div>';
+    log.appendChild(node);
+    log.scrollTop = log.scrollHeight;
+    return node;
+  }
+
+  function appendChatConfirm(task) {
+    const view = task.view || '治理';
+    const radius = Number(task.radius) || DEFAULT_FORM.radius;
+    const html =
+      '<div class="chat-confirm">' +
+        '<div class="chat-confirm-title">请确认分析参数</div>' +
+        '<div class="chat-kv">' +
+          '<span>城市</span><b>' + escapeHtml(task.city || '') + '</b>' +
+          '<span>街区</span><b>' + escapeHtml(task.street || '') + '</b>' +
+          '<span>业态</span><b>' + escapeHtml(task.target_category || '') + '</b>' +
+          '<span>视角</span><b>' + escapeHtml(view) + '</b>' +
+          '<span>半径</span><b>' + escapeHtml(String(radius)) + ' m</b>' +
+        '</div>' +
+        '<div class="chat-confirm-actions">' +
+          '<button type="button" class="btn btn-primary btn-sm" data-chat-action="start">确认并开始分析</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-chat-action="edit">返回表单修改</button>' +
+        '</div>' +
+      '</div>';
+    const node = appendChatMessage('assistant', html, { html: true });
+    if (!node) return;
+    const startButton = node.querySelector('[data-chat-action="start"]');
+    const editButton = node.querySelector('[data-chat-action="edit"]');
+    if (startButton) startButton.addEventListener('click', () => startFromChat(task));
+    if (editButton) editButton.addEventListener('click', () => setInputMode('form'));
+  }
+
+  function updateChatBusy() {
+    const busy = state.chatBusy || state.busy || state.running;
+    if (state.el.btnChatSend) {
+      state.el.btnChatSend.disabled = busy;
+      state.el.btnChatSend.textContent = state.chatBusy ? '解析中…' : '发送';
+    }
+    if (state.el.chatInput) state.el.chatInput.disabled = state.chatBusy;
+  }
+
+  async function sendChat() {
+    if (state.chatBusy || state.busy || state.running) {
+      toast('当前正在执行分析，请等六步完成或先清空会话。', 'warn');
+      return;
+    }
+    const input = state.el.chatInput;
+    const text = (input && input.value || '').trim();
+    if (!text) {
+      if (input) input.focus();
+      return;
+    }
+    appendChatMessage('user', text);
+    input.value = '';
+    state.chatBusy = true;
+    updateChatBusy();
+    try {
+      const data = await api('/api/session/parse-task', {
+        method: 'POST',
+        body: JSON.stringify({ text: text })
+      });
+      state.chatTask = Object.assign({}, state.chatTask || {}, (data && data.fields) || {});
+      const task = state.chatTask;
+      const missing = [];
+      if (!task.city) missing.push('城市');
+      if (!task.street) missing.push('街区');
+      if (!task.target_category) missing.push('目标业态');
+      if (missing.length) {
+        appendChatMessage(
+          'assistant',
+          '还缺：' + missing.join('、') + '。\n' +
+          ((data && data.message) || '可以再补充一句。')
+        );
+      } else {
+        appendChatConfirm(task);
+      }
+    } catch (err) {
+      appendChatMessage('assistant', '解析失败：' + (err && err.message ? err.message : '请稍后重试'));
+    } finally {
+      state.chatBusy = false;
+      updateChatBusy();
+    }
+  }
+
+  function startFromChat(task) {
+    if (!task) return;
+    if (state.busy || state.running) {
+      toast('当前正在执行分析，请等六步完成。', 'warn');
+      return;
+    }
+    const normalized = {
+      city: task.city,
+      street: task.street,
+      target_category: task.target_category,
+      view: task.view || '治理',
+      radius: Number(task.radius) || DEFAULT_FORM.radius
+    };
+    setFormForScope({
+      city: normalized.city,
+      street: normalized.street,
+      target_category: normalized.target_category,
+      view: normalized.view,
+      radius: normalized.radius
+    });
+    appendChatMessage(
+      'assistant',
+      '参数已确认，正在启动六步分析。你可以在下方看到每一步的状态，地图和右侧报告会逐步出现。'
+    );
+    state.chatTask = null;
+    startAnalysis(normalized);
+  }
+
   function readForm() {
     return {
       city: (state.el.formCity.value || '').trim(),
@@ -1912,6 +2133,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
     e.btnReportJson.disabled = !hasSession;
     e.reportFooter.classList.toggle('hidden', !hasSession);
     e.btnStartReady.classList.toggle('hidden', !(state.session && state.session.status === 'ready'));
+    if (state.el.btnChatSend) updateChatBusy();
   }
 
   function setFormForScope(scope) {
@@ -1927,13 +2149,19 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
   // ==========================================================================
   // 9. 会话生命周期
   // ==========================================================================
-  async function startAnalysis() {
+  async function startAnalysis(override) {
     if (state.busy) return;
     if (state.running) {
       toast('当前会话正在执行中，请等待六步流水线完成。', 'warn');
       return;
     }
-    const form = readForm();
+    const form = override ? {
+      city: String(override.city || '').trim(),
+      street: String(override.street || '').trim(),
+      targetCategory: String(override.target_category || override.targetCategory || '').trim(),
+      view: override.view || '治理',
+      radius: Number(override.radius) || DEFAULT_FORM.radius
+    } : readForm();
     const errors = validateForm(form);
     showFieldErrors(errors);
     clearFormError();
@@ -4737,7 +4965,25 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
       paintRange(e.radiusRange);
     });
 
-    e.btnStart.addEventListener('click', startAnalysis);
+    e.btnStart.addEventListener('click', () => startAnalysis());
+    $all('[data-input-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => setInputMode(btn.getAttribute('data-input-mode')));
+    });
+    if (e.btnChatSend) e.btnChatSend.addEventListener('click', sendChat);
+    if (e.btnChatExample) {
+      e.btnChatExample.addEventListener('click', () => {
+        e.chatInput.value = '帮我评估一下贵阳市云岩区文昌阁街道电台街的精品咖啡，看看还能不能再开、该补什么业态；用治理视角，检索半径 300 米。';
+        e.chatInput.focus();
+      });
+    }
+    if (e.chatInput) {
+      e.chatInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          sendChat();
+        }
+      });
+    }
     e.btnStartReady.addEventListener('click', startExistingSession);
     e.btnClearSession.addEventListener('click', clearSession);
     e.btnCopyLink.addEventListener('click', async () => {
@@ -5011,6 +5257,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px rgb
 
     loadServerConfig();
     checkHealth();
+
+    try {
+      const inputParam = new URLSearchParams(location.search).get('input');
+      if (inputParam === 'chat') setInputMode('chat');
+    } catch (err) { /* ignore */ }
 
     let sessionParam = null;
     try {
